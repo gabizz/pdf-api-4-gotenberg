@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File to PDF Converter</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+        }
+        body { 
+            font-family: 'Inter', -apple-system, system-ui, sans-serif; 
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container { 
+            width: 100%;
+            max-width: 440px; 
+            padding: 40px; 
+            background: var(--card-bg);
+            border-radius: 24px; 
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.05);
+        }
+        h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; text-align: center; }
+        p.subtitle { color: var(--text-muted); text-align: center; margin-bottom: 32px; font-size: 14px; }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+        
+        input[type="text"], input[type="file"] { 
+            width: 100%; 
+            padding: 12px; 
+            border: 1px solid #e2e8f0; 
+            border-radius: 12px; 
+            box-sizing: border-box;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { 
+            outline: none; 
+            border-color: var(--primary); 
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+        input[type="file"] { padding: 8px; background: #f1f5f9; cursor: pointer; }
+
+        button { 
+            width: 100%;
+            padding: 14px; 
+            background-color: var(--primary); 
+            color: white; 
+            border: none; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-weight: 600;
+            font-size: 16px;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:hover { background-color: var(--primary-hover); }
+        button:active { transform: scale(0.98); }
+        button:disabled { background-color: #cbd5e1; cursor: not-allowed; }
+
+        #result { margin-top: 24px; text-align: center; min-height: 48px; }
+        #downloadLink a { 
+            display: inline-block;
+            padding: 12px 24px;
+            background: #22c55e;
+            color: white;
+            text-decoration: none; 
+            font-weight: 600; 
+            border-radius: 12px;
+            transition: background 0.2s;
+        }
+        #downloadLink a:hover { background: #16a34a; }
+        
+        .error { color: #ef4444; font-size: 14px; background: #fef2f2; padding: 12px; border-radius: 8px; }
+        .loading { 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: var(--primary); 
+            font-weight: 600;
+        }
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF Converter</h1>
+        <p class="subtitle">Convert Office documents to PDF instantly</p>
+        
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="apiKey">API Key</label>
+                <input type="text" id="apiKey" placeholder="Enter your API Key" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="fileInput">Document (Word, Excel, ODT)</label>
+                <input type="file" id="fileInput" name="file" accept=".doc,.docx,.xls,.xlsx,.odt,.ods" required>
+            </div>
+            
+            <button type="submit" id="submitBtn">Convert to PDF</button>
+        </form>
+
+        <div id="result">
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                Converting...
+            </div>
+            <div id="error" class="error" style="display: none;"></div>
+            <div id="downloadLink"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('uploadForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+
+            const apiKeyInput = document.getElementById('apiKey');
+            const fileInput = document.getElementById('fileInput');
+            const submitBtn = document.getElementById('submitBtn');
+            const downloadLinkDiv = document.getElementById('downloadLink');
+            const errorDiv = document.getElementById('error');
+            const loadingDiv = document.getElementById('loading');
+
+            const file = fileInput.files[0];
+            const apiKey = apiKeyInput.value.trim();
+
+            downloadLinkDiv.innerHTML = '';
+            errorDiv.style.display = 'none';
+            loadingDiv.style.display = 'flex';
+            submitBtn.disabled = true;
+
+            if (!file || !apiKey) {
+                errorDiv.textContent = 'Please provide both the API key and a file.';
+                errorDiv.style.display = 'block';
+                loadingDiv.style.display = 'none';
+                submitBtn.disabled = false;
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/convert', {
+                    method: 'POST',
+                    headers: {
+                        'x-api-key': apiKey
+                    },
+                    body: formData
+                });
+
+                loadingDiv.style.display = 'none';
+                submitBtn.disabled = false;
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    downloadLinkDiv.innerHTML = `<a href="${url}" download="${file.name.split('.')[0]}.pdf">Download PDF</a>`;
+                } else {
+                    const errorText = await response.text();
+                    let errorMessage = 'Failed to convert file.';
+                    try {
+                        const errJson = JSON.parse(errorText);
+                        errorMessage = errJson.error || errJson.details || errorMessage;
+                    } catch(e) {}
+                    errorDiv.textContent = `Error ${response.status}: ${errorMessage}`;
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                submitBtn.disabled = false;
+                errorDiv.textContent = `Network error: ${error.message}`;
+                errorDiv.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
